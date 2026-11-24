@@ -29,5 +29,25 @@ describe('WorkStateRepository', () => {
     const files = await fs.readdir(path.dirname(repo.path));
     expect(files.some((file) => file.includes('.corrupt-'))).toBe(true);
   });
+
+  it('supports concurrent saves without sharing temporary files', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'workstate-'));
+    const repo = new WorkStateRepository(dir);
+    const states = ['First', 'Second', 'Third', 'Fourth'].map((name) =>
+      createWorkState({ name, goal: `${name} goal` }),
+    );
+
+    await Promise.all(
+      states.map((state) =>
+        repo.save({ ...emptyStore(), activeId: state.id, states: [state] }),
+      ),
+    );
+
+    const loaded = await repo.load();
+    expect(states.map((state) => state.name)).toContain(loaded.states[0]?.name);
+
+    const files = await fs.readdir(path.dirname(repo.path));
+    expect(files.filter((file) => file.endsWith('.tmp'))).toHaveLength(0);
+  });
 });
 

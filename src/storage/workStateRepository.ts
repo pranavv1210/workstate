@@ -1,5 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { WorkStateStore, emptyStore, validateStore } from '../domain/model';
 
 export class WorkStateRepository {
@@ -29,15 +30,19 @@ export class WorkStateRepository {
   async save(store: WorkStateStore): Promise<void> {
     const folder = path.dirname(this.filePath);
     await fs.mkdir(folder, { recursive: true });
-    const tempPath = `${this.filePath}.${process.pid}.tmp`;
+    const tempPath = `${this.filePath}.${process.pid}.${randomUUID()}.tmp`;
     const payload = `${JSON.stringify(store, null, 2)}\n`;
-    await fs.writeFile(tempPath, payload, 'utf8');
-    await fs.rename(tempPath, this.filePath);
+    try {
+      await fs.writeFile(tempPath, payload, 'utf8');
+      await fs.rename(tempPath, this.filePath);
+    } finally {
+      await fs.rm(tempPath, { force: true });
+    }
   }
 
   private async backupCorruptedFile(): Promise<void> {
     try {
-      const backupPath = `${this.filePath}.corrupt-${Date.now()}.bak`;
+      const backupPath = `${this.filePath}.corrupt-${Date.now()}-${randomUUID()}.bak`;
       await fs.copyFile(this.filePath, backupPath);
     } catch {
       // Best-effort recovery path. The original load error is more useful to surface.
