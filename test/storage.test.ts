@@ -6,6 +6,17 @@ import { createWorkState, emptyStore } from '../src/domain/model';
 import { WorkStateRepository } from '../src/storage/workStateRepository';
 
 describe('WorkStateRepository', () => {
+  it('returns an empty store for a workspace without saved state', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'workstate-'));
+    const repo = new WorkStateRepository(dir);
+
+    const loaded = await repo.load();
+
+    expect(loaded.version).toBe(1);
+    expect(loaded.states).toEqual([]);
+    expect(loaded.activeId).toBeUndefined();
+  });
+
   it('saves and restores human-readable local state', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'workstate-'));
     const repo = new WorkStateRepository(dir);
